@@ -228,6 +228,49 @@ Dir.mktmpdir('rfe-init-tests-') do |dir|
   docs = YAML.load_stream(out).compact
   raise 'default reference identity regression' unless docs.find { |d| d['kind'] == 'ArgoCD' }.dig('metadata','name') == 'argocd'
   raise 'reference Helm release regression' unless calls.any? { |c| c[0,3] == ['helm','template','argocd'] }
+  # Managed control-plane tuning must flow through the actual initializer, without a patch.
+  galleon = File.join(ROOT, 'setup/values-galleon-control-only.yaml')
+  out, calls, = invoke.call(['--values',galleon,'--render'])
+  raise 'Galleon render reached cluster' unless calls_for.call(calls).empty?
+  docs = YAML.load_stream(out).compact
+  raise 'Galleon control-only inventory changed' unless docs.map { |d| d['kind'] }.sort == %w[Namespace ArgoCD AppProject Application].sort
+  spec = docs.find { |d| d['kind'] == 'ArgoCD' }.fetch('spec')
+  settings = YAML.load_file(galleon).fetch('argocd')
+  settings.fetch('resources').each do |component, resources|
+    path = component == 'dex' ? %w[sso dex resources] : [component, 'resources']
+    raise "initializer dropped #{component} budget" unless spec.dig(*path) == resources
+  end
+  raise 'Galleon placement lost' unless spec['nodePlacement'] == {'nodeSelector'=>{'kubernetes.io/hostname'=>'cse217-00-a.lab.rezzell.com'}}
+  raise 'explicit HA=false lost' unless spec.dig('ha','enabled') == false
+  raise 'ApplicationSet enablement lost' unless spec.dig('applicationSet','enabled') == true
+  # A later values file must override settings, including boolean false and partial budgets.
+  tuning = File.join(dir, 'control-tuning.yaml')
+  File.write(tuning, YAML.dump({'argocd'=>{'applicationSet'=>{'enabled'=>false}, 'resources'=>{'repo'=>{'requests'=>{'cpu'=>'375m'}}}, 'nodePlacement'=>{'tolerations'=>[{'key'=>'qualification','operator'=>'Exists','effect'=>'NoSchedule'}]}}}))
+  out, calls, = invoke.call(['--values',galleon,'--values',tuning,'--render'])
+  raise 'tuned render reached cluster' unless calls_for.call(calls).empty?
+  spec = YAML.load_stream(out).compact.find { |d| d['kind'] == 'ArgoCD' }.fetch('spec')
+  raise 'false ApplicationSet setting lost' unless spec.dig('applicationSet','enabled') == false
+  raise 'partial repo resource override lost' unless spec.dig('repo','resources','requests') == {'cpu'=>'375m','memory'=>'256Mi'}
+  raise 'placement toleration lost' unless spec.dig('nodePlacement','tolerations') == [{'key'=>'qualification','operator'=>'Exists','effect'=>'NoSchedule'}]
+  out, calls, = invoke.call(['--render'])
+  raise 'default render reached cluster' unless calls_for.call(calls).empty?
+  spec = YAML.load_stream(out).compact.find { |d| d['kind'] == 'ArgoCD' }.fetch('spec')
+  raise 'historical repo budget changed' unless spec.dig('repo','resources') == {'limits'=>{'cpu'=>'1','memory'=>'1024Mi'},'requests'=>{'cpu'=>'250m','memory'=>'256Mi'}}
+  raise 'optional tuning changed default instance' if %w[nodePlacement ha controller applicationSet redis].any? { |key| spec.key?(key) } || spec.dig('server','resources') || spec.dig('sso','dex','resources')
+  [
+    {'ha'=>{'enabled'=>'false'}},
+    {'applicationSet'=>{'enabled'=>0}},
+    {'resources'=>{'typo'=>{}}},
+    {'resources'=>{'controller'=>{'requests'=>'2Gi'}}},
+    {'nodePlacement'=>{'nodeSelector'=>{'qualification'=>true}}},
+    {'nodePlacement'=>{'tolerations'=>'qualification'}},
+    {'nodePlacement'=>{'affinity'=>{}}}
+  ].each do |invalid|
+    File.write(tuning, YAML.dump({'argocd'=>invalid}))
+    _, calls, err = invoke.call(['--values',galleon,'--values',tuning], false)
+    raise 'invalid tuning reached cluster' unless calls_for.call(calls).empty?
+    raise 'invalid tuning lacked actionable error' unless err.include?('argocd.')
+  end
   # Missing tools fail before API calls. Keep Ruby available to invoke the wrapper.
   missing = File.join(dir, 'missing')
   FileUtils.mkdir_p(missing)

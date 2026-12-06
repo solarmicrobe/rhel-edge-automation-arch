@@ -136,7 +136,19 @@ Dir.mktmpdir('plan0007-modern-') do |dir|
     File.write(File.join(baseline, path.delete_prefix('charts/')), content)
   end
   %w[application-manager image-builder-vm rfe-pipelines].each do |chart|
-    assert(modern_render(chart, {}, staged) == modern_render(chart, {}, baseline), "#{chart} complete default changed")
+    current_docs = modern_render(chart, {}, staged)
+    old_docs = modern_render(chart, {}, baseline)
+    if chart == 'image-builder-vm'
+      # Only the intentional Plan 0008 Job controls differ; VM/Service and the
+      # remaining Job fields retain the historical contract.
+      job = current_docs.find { |doc| doc['kind'] == 'Job' }
+      old_job = old_docs.find { |doc| doc['kind'] == 'Job' }
+      job['spec'].delete('backoffLimit')
+      container = job.dig('spec','template','spec','containers',0)
+      container['env'].reject! { |entry| entry['name']=='GIT_REVISION' }
+      container['command'] = old_job.dig('spec','template','spec','containers',0,'command')
+    end
+    assert(current_docs == old_docs, "#{chart} complete default changed")
   end
 end
 %w[image-builder-vm rfe-pipelines].each do |chart|

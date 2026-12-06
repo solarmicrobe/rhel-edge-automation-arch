@@ -29,6 +29,18 @@ ansibleRunner:
   imagePullPolicy: Always
 
 imageBuilderVM:
+  configuration:
+    enabled: true
+    # Legacy retry behavior; qualification profiles use 0 / Never.
+    backoffLimit: 6
+    restartPolicy: OnFailure
+    resources: {}
+    sourceRevision: ""
+    # exportEntitlements defaults to true only in reference-full-stack.
+    trust:
+      mode: cluster
+      configMapName: ""
+      configMapKey: ca-bundle.crt
   # Supported values:
   # - datasource: modern default; boot from an OpenShift Virtualization DataSource.
   # - pvc: legacy/reference path; requires legacyPvcSource.enabled=true.

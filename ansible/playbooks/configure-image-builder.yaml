@@ -17,6 +17,8 @@
         name: image-builder
 
     - name: Configure Build Entitlements for S2I
+      when: image_builder_export_entitlements | default(false) | bool
+      no_log: true
       block:
         - name: Create Temp Directories
           ansible.builtin.file:
@@ -78,7 +80,7 @@
           register: rhsm_entitlements
 
         - name: Create Entitlement Secret
-          community.kubernetes.k8s:
+          kubernetes.core.k8s:
             api_key: "{{ lookup('file', '/var/run/secrets/kubernetes.io/serviceaccount/token') }}"
             ca_cert: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
             host: https://kubernetes.default.svc
@@ -97,7 +99,7 @@
           delegate_to: localhost
 
         - name: Create RHSM CA Secret
-          community.kubernetes.k8s:
+          kubernetes.core.k8s:
             api_key: "{{ lookup('file', '/var/run/secrets/kubernetes.io/serviceaccount/token') }}"
             ca_cert: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
             host: https://kubernetes.default.svc
@@ -116,7 +118,7 @@
           delegate_to: localhost
 
         - name: Create RHSM Config Secret
-          community.kubernetes.k8s:
+          kubernetes.core.k8s:
             api_key: "{{ lookup('file', '/var/run/secrets/kubernetes.io/serviceaccount/token') }}"
             ca_cert: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
             host: https://kubernetes.default.svc

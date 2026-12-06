@@ -4,3 +4,7 @@ ingress_controller_namespace: openshift-ingress
 ingress_operator_namespace: openshift-ingress-operator
 trust_anchor_file: openshift-ingress-ca.crt
 trust_anchor_path: /etc/pki/ca-trust/source/anchors
+
+# Existing non-Helm callers retain the historical cluster-trust behavior.
+image_builder_trust_mode: cluster
+image_builder_trust_bundle_path: ''

@@ -1,0 +1,418 @@
+# GENERATED REVIEW CANDIDATE ONLY. No apply is authorized.
+# Generated directly by:
+# ./setup/init.sh --render --values setup/values-galleon-control-only.yaml
+# Cluster identity and remaining operational gates:
+# docs/plans/0008-galleon-control-only-gates.md
+# The ArgoCD operator creates child resources not visible in this manifest.
+# phase: namespaces
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rfe-gitops
+# phase: control-plane
+---
+apiVersion: argoproj.io/v1beta1
+kind: ArgoCD
+metadata:
+  name: rfe-argocd
+  namespace: rfe-gitops
+spec:
+  nodePlacement:
+    nodeSelector:
+      kubernetes.io/hostname: cse217-00-a.lab.rezzell.com
+  ha:
+    enabled: false
+  controller:
+    resources:
+      limits:
+        cpu: '2'
+        memory: 4Gi
+      requests:
+        cpu: 500m
+        memory: 2Gi
+  applicationSet:
+    enabled: true
+    resources:
+      limits:
+        cpu: '2'
+        memory: 1Gi
+      requests:
+        cpu: 250m
+        memory: 512Mi
+  redis:
+    resources:
+      limits:
+        cpu: 500m
+        memory: 256Mi
+      requests:
+        cpu: 250m
+        memory: 128Mi
+  repo:
+    resources:
+      limits:
+        cpu: '1'
+        memory: 1Gi
+      requests:
+        cpu: 250m
+        memory: 256Mi
+  rbac:
+    defaultPolicy: role:readonly
+  sso:
+    provider: dex
+    dex:
+      openShiftOAuth: true
+      resources:
+        limits:
+          cpu: 500m
+          memory: 256Mi
+        requests:
+          cpu: 250m
+          memory: 128Mi
+  server:
+    resources:
+      limits:
+        cpu: 500m
+        memory: 256Mi
+      requests:
+        cpu: 125m
+        memory: 128Mi
+    route:
+      enabled: true
+      tls:
+        insecureEdgeTerminationPolicy: Redirect
+        termination: reencrypt
+  resourceHealthChecks:
+  - group: ''
+    kind: PersistentVolumeClaim
+    check: |
+      hs = {}
+      if obj.status ~= nil then
+        if obj.status.phase ~= nil then
+          if obj.status.phase == "Pending" then
+            hs.status = "Healthy"
+            hs.message = obj.status.phase
+            return hs
+          end
+          if obj.status.phase == "Bound" then
+            hs.status = "Healthy"
+            hs.message = obj.status.phase
+            return hs
+          end
+        end
+      end
+      hs.status = "Progressing"
+      hs.message = "Waiting for PVC"
+      return hs
+  - group: argoproj.io
+    kind: Application
+    check: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil then
+        if obj.status.health ~= nil then
+          hs.status = obj.status.health.status
+          hs.message = obj.status.health.message
+        end
+      end
+      return hs
+  - group: build.openshift.io
+    kind: Build
+    check: |
+      hs = {}
+      if obj.status ~= nil then
+        if obj.status.phase ~= nil then
+          if obj.status.phase == "Complete" then
+            hs.status = "Healthy"
+            hs.message = obj.status.phase
+            return hs
+          end
+        end
+      end
+      hs.status = "Progressing"
+      hs.message = "Waiting for Build to complete"
+      return hs
+  - group: image.openshift.io
+    kind: ImageStream
+    check: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil then
+        if obj.status.tags ~= nil then
+          numTags = 0
+          for _ , item in pairs(obj.status.tags) do
+            numTags = numTags + 1
+            numItems = 0
+            if item.tags ~= nil then
+              for _ , item in pairs(item.tags) do
+                numItems = numItems + 1
+              end
+              if numItems == 0 then
+                return hs
+              end
+            end
+          end
+          if numTags > 0 then
+            hs.status = "Healthy"
+            hs.message = "ImageStream has tags resolved"
+            return hs
+          end
+        end
+      end
+      return hs
+  - group: operators.coreos.com
+    kind: InstallPlan
+    check: |
+      hs = {}
+      if obj.status ~= nil then
+        if obj.status.phase ~= nil then
+          if obj.status.phase == "Complete" then
+            hs.status = "Healthy"
+            hs.message = obj.status.phase
+            return hs
+          end
+        end
+      end
+      hs.status = "Progressing"
+      hs.message = "Waiting for InstallPlan to complete"
+      return hs
+  - group: operators.coreos.com
+    kind: Subscription
+    check: |
+      hs = {}
+      if obj.status ~= nil then
+        if obj.status.currentCSV ~= nil and (obj.status.state == "AtLatestKnown" or obj.status.state == "UpgradeAvailable" or obj.status.state == "UpgradePending") then
+          hs.status = "Healthy"
+          hs.message = "Subscription installed"
+          return hs
+        end
+      end
+      hs.status = "Progressing"
+      hs.message = "Waiting for Subscription to complete."
+      return hs
+  resourceIgnoreDifferences:
+    resourceIdentifiers:
+    - group: apps
+      kind: Deployment
+      customization:
+        jsonPointers:
+        - "/spec/template/spec/containers/0/image"
+    - group: apps.openshift.io
+      kind: DeploymentConfig
+      customization:
+        jsonPointers:
+        - "/spec/template/spec/containers/0/image"
+    - group: quay.redhat.com
+      kind: QuayRegistry
+      customization:
+        jsonPointers:
+        - "/spec/components"
+    - group: route.openshift.io
+      kind: Route
+      customization:
+        jsonPointers:
+        - "/spec/host"
+  resourceExclusions: |
+    - apiGroups:
+      - tekton.dev
+      kinds:
+      - PipelineRun
+# phase: runtime-access
+# phase: applications-access
+# phase: bootstrap-admin
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: rfe
+  namespace: rfe-gitops
+  labels:
+    helm.sh/chart: argocdIntegration-0.1.0
+    app.kubernetes.io/name: argocdIntegration
+    app.kubernetes.io/instance: rfe-bootstrap
+    app.kubernetes.io/managed-by: Helm
+spec:
+  description: RHEL for Edge automation
+  sourceRepos:
+  - https://github.com/solarmicrobe/rhel-edge-automation-arch.git
+  destinations:
+  - namespace: rfe-gitops
+    server: https://kubernetes.default.svc
+  clusterResourceBlacklist:
+  - group: "*"
+    kind: "*"
+  namespaceResourceWhitelist:
+  - group: argoproj.io
+    kind: Application
+# phase: workload-applications
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rfe-automation
+  namespace: rfe-gitops
+spec:
+  destination:
+    namespace: rfe-gitops
+    server: https://kubernetes.default.svc
+  project: rfe
+  source:
+    helm:
+      values: |
+        charts:
+          httpd:
+            disabled: true
+            path: charts/httpd
+            values:
+              buildConfig:
+                enabled: false
+              fullnameOverride: httpd
+              image:
+                repository: registry.example.com/rfe/httpd-ostree:v1
+              namespaceOverride: 'rfe-gitops'
+          image-builder-vm:
+            disabled: true
+            path: charts/image-builder-vm
+            values:
+              ansibleRunner:
+                image: registry.example.com/rfe/ansible-runner:v1
+                imagePullPolicy: IfNotPresent
+              gitBranch: custom
+              gitRepository: https://github.com/solarmicrobe/rhel-edge-automation-arch.git
+              imageBuilderVM:
+                dataVolumeSource: datasource
+                legacyPvcSource:
+                  enabled: false
+              namespaceOverride: 'rfe-gitops'
+          rfe-pipelines:
+            disabled: true
+            path: charts/rfe-pipelines
+            values:
+              ansibleRunner:
+                image: registry.example.com/rfe/ansible-runner:v1
+                imagePullPolicy: IfNotPresent
+              namespaceOverride: 'rfe-gitops'
+              pipelines:
+                repos:
+                  tooling:
+                    repoURL: https://github.com/solarmicrobe/rhel-edge-automation-arch.git
+                    targetRevision: custom
+        common:
+          destinationNamespace: 'rfe-gitops'
+          namespace: rfe-gitops
+          project: rfe
+          prune: false
+          repoURL: https://github.com/solarmicrobe/rhel-edge-automation-arch.git
+          selfHeal: false
+          targetRevision: e4def9f36060500785a76d21d0691ef294fa5a65
+        components:
+          gitops:
+            connection:
+              controllerServiceAccount: rfe-argocd-argocd-application-controller
+              namespace: rfe-gitops
+              project: rfe
+              server: https://kubernetes.default.svc
+            mode: managed
+          httpd:
+            connection: {}
+            mode: disabled
+          imageBuilderVM:
+            connection: {}
+            mode: disabled
+          nexus:
+            artifacts:
+              upload: false
+            connection:
+              autoIsoRepository: auto-iso
+              credentialsSecretName: existing-nexus-publisher
+              credentialsSecretNamespace: rfe-gitops
+              httpScheme: https
+              kickstartRepository: kickstarts
+              routeName: existing-nexus
+              routeNamespace: repositories
+              serviceName: existing-nexus
+              servicePort: 8081
+            mode: disabled
+          odf:
+            connection:
+              bucketNamespace: rfe-gitops
+              objectBucketClaimStorageClassName: openshift-storage.noobaa.io
+              storageClassName: ocs-storagecluster-ceph-rbd
+            mode: disabled
+          pipelines:
+            connection:
+              namespace: openshift-pipelines
+            mode: disabled
+          registry:
+            connection:
+              imagePath: registry.example.com/rfe/edge
+              publisherSecretName: existing-registry-publisher
+              pullSecretName: existing-registry-pull
+            mode: disabled
+          virtualization:
+            connection:
+              dataSource:
+                name: rhel8
+                namespace: openshift-virtualization-os-images
+              namespace: openshift-cnv
+            mode: disabled
+        deployment:
+          mode: managed-rfe-argocd
+        global: {}
+        permissions:
+          mode: managed
+        publicationEndpoints:
+          httpServing:
+            content:
+              write: true
+            podLabelSelector: deployment=httpd
+            podNamespace: rfe-gitops
+            routeName: httpd
+            routeNamespace: rfe-gitops
+            stageServiceAccountName: oci-rfe-httpd
+            staging:
+              create: true
+            webRoot: /var/www/html
+          registry:
+            image:
+              push: true
+        rhelTarget:
+          architecture: x86_64
+          imageBuilder:
+            composeTypes:
+              container: rhel-edge-container
+              installer: rhel-edge-installer
+            enabled: true
+            ostreeRef: rhel/8/x86_64/edge
+            repositories:
+            - rhel-8-for-x86_64-baseos-rpms
+            - rhel-8-for-x86_64-appstream-rpms
+          imageMode:
+            enabled: false
+          major: 8
+        workflows:
+          composeImage:
+            enabled: false
+          publishIso:
+            enabled: false
+          publishOstree:
+            enabled: false
+          serveKickstarts:
+            enabled: false
+          stageImage:
+            enabled: false
+    path: charts/application-manager
+    repoURL: https://github.com/solarmicrobe/rhel-edge-automation-arch.git
+    targetRevision: e4def9f36060500785a76d21d0691ef294fa5a65
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: false
+    retry:
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+      limit: 1

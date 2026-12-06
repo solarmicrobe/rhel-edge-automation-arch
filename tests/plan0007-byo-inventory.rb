@@ -105,14 +105,19 @@ Dir.mktmpdir('plan0007-managed-namespace-') do |dir|
         main()
   PY
   managed = YAML.load_file(File.join(root, 'ansible/roles/openshift-image-builder-imi/tasks/managed.yaml'))
+  # The VM inventory uses kubernetes.core; unrelated scheduler code remains legacy.
+  core_modules = File.join(dir, 'collections', 'ansible_collections', 'kubernetes', 'core', 'plugins', 'modules')
+  FileUtils.mkdir_p(core_modules)
+  FileUtils.cp(File.join(modules, 'k8s_info.py'), File.join(core_modules, 'k8s_info.py'))
   scheduler = YAML.load_file(File.join(root, 'ansible/roles/pipeline-scheduler/tasks/main.yaml'))
   query = scheduler.find { |task| task['name'] == 'Query VirtualMachineInstances' }
   raise 'scheduler VMI query missing' unless query
   tasks = [managed.first, managed.last, query].map { |task| Marshal.load(Marshal.dump(task)) }
   tasks.each do |task|
-    next unless task['community.kubernetes.k8s_info']
-    task['community.kubernetes.k8s_info']['api_key'] = 'local-fixture'
-    task['community.kubernetes.k8s_info']['ca_cert'] = '/fixture/ca.crt'
+    module_args = task['kubernetes.core.k8s_info'] || task['community.kubernetes.k8s_info']
+    next unless module_args
+    module_args['api_key'] = 'local-fixture'
+    module_args['ca_cert'] = '/fixture/ca.crt'
     %w[until retries delay].each { |key| task.delete(key) }
   end
   tasks << {'ansible.builtin.assert'=>{'that'=>["hostvars['image-builder-000'].ansible_ssh_host == '192.0.2.40'", "'image-builder-000' in groups.builders"]}}

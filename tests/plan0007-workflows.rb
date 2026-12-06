@@ -195,7 +195,21 @@ Dir.mktmpdir('workflow-baseline-') do |dir|
     File.binwrite(File.join(dir, path), content)
   end
   %w[rfe-pipelines rbac quay nexus httpd image-builder-vm].each do |chart|
-    workflow_assert(workflow_render(chart, chart_root: staged) == workflow_render(chart, chart == 'rbac' ? { 'deployment' => { 'mode' => 'reference-full-stack' } } : {}), "complete managed #{chart} default manifests changed")
+    baseline = workflow_render(chart, chart_root: staged)
+    current = workflow_render(chart, chart == 'rbac' ? { 'deployment' => { 'mode' => 'reference-full-stack' } } : {})
+    if chart == 'image-builder-vm'
+      # Plan 0008 intentionally changes the setup command/export boundary. Keep the
+      # complete VM/Service and all other Job fields under the historical comparison;
+      # executable checkout and new configuration behavior have dedicated contracts.
+      old_job = baseline.find { |doc| doc['kind'] == 'Job' }
+      new_job = current.find { |doc| doc['kind'] == 'Job' }
+      new_job['spec'].delete('backoffLimit')
+      old_container = old_job.dig('spec','template','spec','containers',0)
+      new_container = new_job.dig('spec','template','spec','containers',0)
+      new_container['env'].reject! { |entry| entry['name'] == 'GIT_REVISION' }
+      new_container['command'] = old_container['command']
+    end
+    workflow_assert(baseline == current, "complete managed #{chart} default manifests changed")
   end
   %w[charts/rfe-pipelines charts/rbac charts/quay charts/nexus charts/httpd].each do |path|
     values = { 'charts' => { 'consumer' => { 'path' => path } } }

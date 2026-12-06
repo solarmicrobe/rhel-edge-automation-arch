@@ -1,5 +1,5 @@
 {{- include "imageBuilderVM.lifecycleValidate" . -}}
-{{- if eq .Values.components.imageBuilderVM.mode "managed" -}}
+{{- if and (eq .Values.components.imageBuilderVM.mode "managed") .Values.imageBuilderVM.configuration.enabled -}}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -11,6 +11,7 @@ metadata:
   name: image-builder-vm-ansible-job
   namespace: {{ default "rfe" $.Values.namespaceOverride }}
 spec:
+  backoffLimit: {{ .Values.imageBuilderVM.configuration.backoffLimit }}
   activeDeadlineSeconds: {{ $.Values.ansibleVM.activeDeadlineSeconds }}
   template:
     spec:
@@ -18,6 +19,8 @@ spec:
       containers:
         - image: {{ .Values.ansibleRunner.image | quote }}
           env:
+            - name: GIT_REVISION
+              value: {{ .Values.imageBuilderVM.configuration.sourceRevision | quote }}
             - name: GIT_DIRECTORY
               value: "/tmp/git/rhel-edge-automation-arch"
             - name: GIT_URL
@@ -36,16 +39,38 @@ spec:
             - /bin/bash
             - -c
             - |
-              mkdir -p $GIT_DIRECTORY
-              git clone -b $GIT_BRANCH $GIT_URL $GIT_DIRECTORY
-              ansible-galaxy collection install -r $GIT_DIRECTORY/ansible/collections/requirements.yaml
-              ansible-playbook -u cloud-user --private-key=$SSH_KEY $GIT_DIRECTORY/$ANSIBLE_PLAYBOOK \
+              set -euo pipefail
+              mkdir -p "$GIT_DIRECTORY"
+              if [ -n "$GIT_REVISION" ]; then
+                git init "$GIT_DIRECTORY"
+                git -C "$GIT_DIRECTORY" remote add origin "$GIT_URL"
+                git -C "$GIT_DIRECTORY" fetch --depth=1 origin "$GIT_REVISION"
+                git -C "$GIT_DIRECTORY" checkout --detach FETCH_HEAD
+                test "$(git -C "$GIT_DIRECTORY" rev-parse HEAD)" = "$GIT_REVISION"
+              else
+                git clone -b "$GIT_BRANCH" -- "$GIT_URL" "$GIT_DIRECTORY"
+              fi
+              export ANSIBLE_CONFIG="$GIT_DIRECTORY/ansible/ansible.cfg"
+              ansible-galaxy collection install -r "$GIT_DIRECTORY/ansible/collections/requirements.yaml"
+              ansible-playbook -u cloud-user --private-key="$SSH_KEY" "$GIT_DIRECTORY/$ANSIBLE_PLAYBOOK" \
 {{- if .Values.namespaceOverride }}
                 -e image_builder_namespace={{ .Values.namespaceOverride | quote }} \
 {{- end }}
                 -e image_builder_replicas=$IMAGE_BUILDER_REPLICAS \
-                -e image_builder_rhsm_repositories={{ .Values.rhelTarget.imageBuilder.repositories | toJson | squote }}
+                -e image_builder_rhsm_repositories={{ .Values.rhelTarget.imageBuilder.repositories | toJson | squote }} \
+                -e image_builder_export_entitlements={{ dig "exportEntitlements" (eq (dig "mode" "managed-rfe-argocd" (default dict .Values.deployment)) "reference-full-stack") .Values.imageBuilderVM.configuration }} \
+                -e image_builder_trust_mode={{ .Values.imageBuilderVM.configuration.trust.mode }} \
+                -e image_builder_trust_bundle_path=/var/config/image-builder-trust/ca-bundle.crt
+          {{- with .Values.imageBuilderVM.configuration.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
+            {{- if eq .Values.imageBuilderVM.configuration.trust.mode "provided" }}
+            - name: public-trust
+              mountPath: /var/config/image-builder-trust
+              readOnly: true
+            {{- end }}
             - name: image-builder-ssh-key
               mountPath: /var/secrets/image-builder-ssh-key
               readOnly: true
@@ -55,6 +80,14 @@ spec:
           imagePullPolicy: {{ .Values.ansibleRunner.imagePullPolicy | quote }}
           name: ansible-rfe-runner
       volumes:
+        {{- if eq .Values.imageBuilderVM.configuration.trust.mode "provided" }}
+        - name: public-trust
+          configMap:
+            name: {{ .Values.imageBuilderVM.configuration.trust.configMapName }}
+            items:
+            - key: {{ .Values.imageBuilderVM.configuration.trust.configMapKey }}
+              path: ca-bundle.crt
+        {{- end }}
         - name: image-builder-ssh-key
           secret:
             secretName: image-builder-ssh-key
@@ -64,7 +97,7 @@ spec:
             secretName: redhat-portal-credentials
             defaultMode: 0400
       dnsPolicy: ClusterFirst
-      restartPolicy: OnFailure
+      restartPolicy: {{ .Values.imageBuilderVM.configuration.restartPolicy }}
       serviceAccount: rfe-automation
       serviceAccountName: rfe-automation
       terminationGracePeriodSeconds: 30

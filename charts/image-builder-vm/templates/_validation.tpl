@@ -1,6 +1,30 @@
 {{- define "imageBuilderVM.lifecycleValidate" -}}
 {{- $consumer := or (dig "composeImage" "enabled" true (default dict .Values.workflows)) (dig "publishIso" "enabled" true (default dict .Values.workflows)) -}}
 {{- $component := dig "imageBuilderVM" dict (default dict .Values.components) -}}
+{{- if eq (dig "mode" "managed" $component) "managed" -}}
+{{- $config := .Values.imageBuilderVM.configuration -}}
+{{- if not (kindIs "map" $config) -}}{{- fail "imageBuilderVM.configuration must be an object" -}}{{- end -}}
+{{- if not (kindIs "bool" $config.enabled) -}}{{- fail "imageBuilderVM.configuration.enabled must be boolean" -}}{{- end -}}
+{{- if $config.enabled -}}
+{{- if and (hasKey $config "exportEntitlements") (not (kindIs "bool" $config.exportEntitlements)) -}}{{- fail "imageBuilderVM.configuration.exportEntitlements must be boolean" -}}{{- end -}}
+{{- if not (has $config.restartPolicy (list "Never" "OnFailure")) -}}{{- fail "imageBuilderVM.configuration.restartPolicy must be Never or OnFailure" -}}{{- end -}}
+{{- if not (regexMatch "^[0-9]+$" (toString $config.backoffLimit)) -}}{{- fail "imageBuilderVM.configuration.backoffLimit must be a non-negative integer" -}}{{- end -}}
+{{- if not (kindIs "string" $config.sourceRevision) -}}{{- fail "imageBuilderVM.configuration.sourceRevision must be a string" -}}{{- end -}}
+{{- if and $config.sourceRevision (not (regexMatch "^[a-f0-9]{40}$" $config.sourceRevision)) -}}{{- fail "imageBuilderVM.configuration.sourceRevision must be a full lowercase commit SHA" -}}{{- end -}}
+{{- if not (kindIs "map" $config.resources) -}}{{- fail "imageBuilderVM.configuration.resources must be an object" -}}{{- end -}}
+{{- range $kind, $quantities := $config.resources -}}
+{{- if or (not (has $kind (list "requests" "limits"))) (not (kindIs "map" $quantities)) -}}{{- fail "imageBuilderVM.configuration.resources requires requests/limits objects" -}}{{- end -}}
+{{- end -}}
+{{- if not (kindIs "map" $config.trust) -}}{{- fail "imageBuilderVM.configuration.trust must be an object" -}}{{- end -}}
+{{- if not (has $config.trust.mode (list "cluster" "provided")) -}}{{- fail "imageBuilderVM.configuration.trust.mode must be cluster or provided" -}}{{- end -}}
+{{- if eq $config.trust.mode "provided" -}}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$" $config.trust.configMapName) -}}{{- fail "provided trust requires imageBuilderVM.configuration.trust.configMapName" -}}{{- end -}}
+{{- if not (regexMatch "^[A-Za-z0-9._-]+$" $config.trust.configMapKey) -}}{{- fail "provided trust requires a valid configMapKey" -}}{{- end -}}
+{{- end -}}
+{{- else if ne .Values.imageBuilderVM.dataVolumeSource "datasource" -}}
+{{- fail "boot-only configuration requires the modern DataSource path" -}}
+{{- end -}}
+{{- end -}}
 {{- if not (has (dig "mode" "managed" $component) (list "managed" "byo" "disabled")) -}}{{- fail "components.imageBuilderVM.mode must be one of: managed, byo, disabled" -}}{{- end -}}
 {{- $connection := default dict $component.connection -}}
 {{- range $field := list "host" "sshSecretName" -}}

@@ -1,0 +1,18 @@
+# OFFLINE REVIEW ONLY. Layer after 0008-galleon-retained-vm-review-values.yaml.
+# Not live-ready: choose a qualified runner digest, public CA ConfigMap, and
+# published commit containing the repaired playbook before any execution approval.
+---
+imageBuilderVM:
+  configuration:
+    enabled: true
+    exportEntitlements: false
+    sourceRevision: ""
+    backoffLimit: 0
+    restartPolicy: Never
+    resources:
+      requests: {cpu: 250m, memory: 1Gi}
+      limits: {cpu: '1', memory: 2Gi}
+    trust:
+      mode: provided
+      configMapName: image-builder-public-trust
+      configMapKey: ca-bundle.crt

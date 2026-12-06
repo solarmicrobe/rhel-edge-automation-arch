@@ -1,0 +1,121 @@
+{
+  "result": "passed_control_only_with_accepted_platform_baseline",
+  "approvalRecordedUTC": "2026-12-03T22:58:10Z",
+  "preflight": {
+    "result": "PASS",
+    "timestampUTC": "2026-12-03T22:58:39.758858+00:00",
+    "node": "cse217-00-a.lab.rezzell.com",
+    "allocatableGi": 59.669,
+    "requestedGi": 45.855,
+    "requestSpaceGi": 13.813,
+    "CPURequestSpace": 30.108,
+    "actualGi": 43.009,
+    "actualAllowanceReserveMarginGi": 3.16,
+    "metricsTimestamp": "2026-12-03T22:58:23Z",
+    "nameCollision": false,
+    "admissionConfigurationChanged": false
+  },
+  "initializerExitCode": 0,
+  "directApplies": [
+    {
+      "time": "2026-12-03T22:59:46Z",
+      "verb": "apply",
+      "inventory": [
+        [
+          "Namespace",
+          null,
+          "rfe-gitops"
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-03T22:59:47Z",
+      "verb": "apply",
+      "inventory": [
+        [
+          "ArgoCD",
+          "rfe-gitops",
+          "rfe-argocd"
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-03T23:00:08Z",
+      "verb": "apply",
+      "inventory": [
+        [
+          "AppProject",
+          "rfe-gitops",
+          "rfe"
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-03T23:00:08Z",
+      "verb": "apply",
+      "inventory": [
+        [
+          "Application",
+          "rfe-gitops",
+          "rfe-automation"
+        ]
+      ]
+    }
+  ],
+  "controlPlane": {
+    "phase": "Available",
+    "readyPods": 6,
+    "requestsCPU": 1.625,
+    "requestsGi": 3.125,
+    "limitsCPU": 6.5,
+    "limitsGi": 6.75,
+    "node": "cse217-00-a.lab.rezzell.com",
+    "budgetsImagesAndPlacementVerified": true
+  },
+  "applicationFinal": {
+    "timestampUTC": "2026-12-03T23:05:16.492850+00:00",
+    "health": "Healthy",
+    "sync": "Synced",
+    "revision": "e4def9f36060500785a76d21d0691ef294fa5a65",
+    "conditions": null,
+    "resourceCount": 0,
+    "operationPhase": null
+  },
+  "unexpectedAccess": {
+    "account": "rfe-gitops/pipeline",
+    "owner": "TektonConfig/config",
+    "clusterBinding": "openshift-pipelines-clusterinterceptors",
+    "clusterRules": [
+      {
+        "apiGroups": [
+          "triggers.tekton.dev"
+        ],
+        "resources": [
+          "clusterinterceptors"
+        ],
+        "verbs": [
+          "get",
+          "list",
+          "watch"
+        ]
+      }
+    ],
+    "namespaceBindings": [
+      "openshift-pipelines-edit",
+      "pipelines-scc-rolebinding"
+    ],
+    "namespaceAccess": [
+      "edit",
+      "use SCC pipelines-scc"
+    ],
+    "bindingOwner": "TektonInstallerSet/rhosp-rbac-zm6gm"
+  },
+  "cleanup": "retain; no deletion authorized",
+  "mutationsAfterStop": 0,
+  "followup": "retained-VM preparation only; no additional workload deployment or cleanup authorized",
+  "platformBaselineAcceptance": {
+    "recordedUTC": "2026-12-03T23:26:16Z",
+    "scope": "observed Tekton pipeline account, namespace edit, pipelines-scc use and cluster-interceptor read grants",
+    "authority": "explicit user acceptance and instruction to record control-only smoke as passed"
+  }
+}

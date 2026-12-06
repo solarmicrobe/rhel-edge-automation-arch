@@ -1,26 +1,60 @@
 {{- include "argocd.validatePlan0007" . -}}
 {{- if eq (include "argocd.renderControlPlane" .) "true" }}
+{{- include "argocd.validateControlPlaneSettings" . -}}
 apiVersion: argoproj.io/v1beta1
 kind: ArgoCD
 metadata:
   name: {{ template "common.names.fullname" . }}
   namespace: {{ dig "gitops" "connection" "namespace" "" (default dict .Values.components) | default (include "common.names.namespace" .) }}
 spec:
+  {{- with .Values.argocd.nodePlacement }}
+  nodePlacement:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if hasKey .Values.argocd.ha "enabled" }}
+  ha:
+    enabled: {{ .Values.argocd.ha.enabled }}
+  {{- end }}
+  {{- with .Values.argocd.resources.controller }}
+  controller:
+    resources:
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
+  {{- if or (hasKey .Values.argocd.applicationSet "enabled") .Values.argocd.resources.applicationSet }}
+  applicationSet:
+    {{- if hasKey .Values.argocd.applicationSet "enabled" }}
+    enabled: {{ .Values.argocd.applicationSet.enabled }}
+    {{- end }}
+    {{- with .Values.argocd.resources.applicationSet }}
+    resources:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+  {{- end }}
+  {{- with .Values.argocd.resources.redis }}
+  redis:
+    resources:
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
+  {{- with .Values.argocd.resources.repo }}
   repo:
     resources:
-      limits:
-        cpu: "1"
-        memory: 1024Mi
-      requests:
-        cpu: 250m
-        memory: 256Mi
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
   rbac:
     defaultPolicy: {{ .Values.argocd.defaultPolicy }}
   sso:
     provider: dex
     dex:
       openShiftOAuth: true
+      {{- with .Values.argocd.resources.dex }}
+      resources:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
   server:
+    {{- with .Values.argocd.resources.server }}
+    resources:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
     route:
       enabled: true
       tls:

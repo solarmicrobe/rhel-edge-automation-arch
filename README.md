@@ -99,6 +99,16 @@ operator watches the selected target namespace. Modern managed mode retains
 `rfe-argocd` and `rfe-argocd-argocd-application-controller`.
 The timeout accepts a positive integer with `s`, `m`, or `h`; default `300s`.
 
+Managed ArgoCD settings can be supplied in the initializer values file:
+`argocd.resources` accepts per-component requests/limits for `controller`, `applicationSet`,
+`repo`, `server`, `redis` and `dex`; `argocd.nodePlacement` accepts `nodeSelector` and
+`tolerations`. Optional `argocd.ha.enabled` and `argocd.applicationSet.enabled` preserve explicit
+`false` values. Omitted settings retain the previous chart/operator behavior. The
+[Galleon control-only overlay](setup/values-galleon-control-only.yaml) supplies all six budgets
+and placement through this path; its [operational gates](docs/plans/0008-galleon-control-only-gates.md)
+still apply. Review it locally with
+`./setup/init.sh --render --values setup/values-galleon-control-only.yaml`.
+
 The supplied modern profile requires existing Virtualization and Pipelines operators,
 the RHEL 8 DataSource, storage classes, bucket/storage connections, registry and Nexus
 endpoints. Create the referenced registry publisher/pull, Nexus publisher, RHSM portal,
@@ -238,6 +248,20 @@ Focused examples are available in:
 * `examples/values/bootstrap-byo-cluster-argocd.yaml`
 
 #### Image Builder VM DataSource
+
+`imageBuilderVM.configuration.enabled=false` selects boot-only qualification: the DataSource VM
+and Service render without the configuration Job or guest credential/token disks. With configuration
+enabled, `resources`, `backoffLimit`, `restartPolicy` and `sourceRevision` control its Job. A full
+commit SHA is fetched and verified before checkout; empty retains legacy branch behavior.
+`exportEntitlements` defaults off for modern modes and on for `reference-full-stack`.
+For modern guest configuration, use `trust.mode: provided` with an existing public CA ConfigMap
+(`configMapName`, `configMapKey`) rather than granting cluster certificate Secret reads.
+See the [VM qualification controls and remaining gates](docs/plans/0008-retained-vm-local-repairs.md)
+before preparing a live profile. Neither review profile authorizes VM deployment.
+The retained-VM playbook/roles use `kubernetes.core` 6.3.0 (ansible-core >=2.16), declared in
+`ansible/collections/requirements.yaml`. Qualify the runner's Python and Kubernetes client too;
+local syntax success does not validate guest or cluster execution. Other legacy playbooks still
+use their separately retained `community.kubernetes` requirement.
 
 The modern Image Builder VM path boots the VM root disk from an OpenShift Virtualization `DataSource`. The default chart
 values use `imageBuilderVM.dataSource.name: rhel8` and

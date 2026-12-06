@@ -1,0 +1,99 @@
+# Plan 0008 review candidate. Render only; no live apply is authorized.
+# Resource and placement settings are consumed directly by setup/init.sh.
+# See docs/plans/0008-galleon-control-only-gates.md for remaining live gates.
+---
+deployment:
+  mode: managed-rfe-argocd
+permissions:
+  mode: managed
+# This slice has no workloads: keep even the empty manager's destination in
+# the control namespace. A later workload profile must select a separate rfe.
+namespaceOverride: rfe-gitops
+components:
+  gitops:
+    mode: managed
+    connection:
+      namespace: rfe-gitops
+      project: rfe
+      server: https://kubernetes.default.svc
+      controllerServiceAccount: rfe-argocd-argocd-application-controller
+  virtualization: {mode: disabled}
+  odf: {mode: disabled}
+  pipelines: {mode: disabled}
+  registry: {mode: disabled}
+  nexus: {mode: disabled}
+  imageBuilderVM: {mode: disabled}
+  httpd: {mode: disabled}
+workflows:
+  composeImage: {enabled: false}
+  stageImage: {enabled: false}
+  publishOstree: {enabled: false}
+  publishIso: {enabled: false}
+  serveKickstarts: {enabled: false}
+argocd:
+  defaultPolicy: role:readonly
+  nodePlacement:
+    nodeSelector:
+      kubernetes.io/hostname: cse217-00-a.lab.rezzell.com
+  ha:
+    enabled: false
+  applicationSet:
+    enabled: true
+  resources:
+    controller:
+      requests: {cpu: 500m, memory: 2Gi}
+      limits: {cpu: '2', memory: 4Gi}
+    applicationSet:
+      requests: {cpu: 250m, memory: 512Mi}
+      limits: {cpu: '2', memory: 1Gi}
+    server:
+      requests: {cpu: 125m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+    repo:
+      requests: {cpu: 250m, memory: 256Mi}
+      limits: {cpu: '1', memory: 1Gi}
+    redis:
+      requests: {cpu: 250m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+    dex:
+      requests: {cpu: 250m, memory: 128Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+  appProject:
+    create: true
+    sourceRepos:
+    - https://github.com/solarmicrobe/rhel-edge-automation-arch.git
+    clusterResourceWhitelist: []
+    clusterResourceBlacklist:
+    - {group: '*', kind: '*'}
+    namespaceResourceWhitelist:
+    - {group: argoproj.io, kind: Application}
+  access:
+    # No workload resources exist in this slice, so grant no RFE runtime rights.
+    # Operator-provided access within the new control namespace is assessed separately.
+    namespaceGrants:
+      create: false
+    clusterCapabilities:
+      create: false
+application-manager:
+  common:
+    repoURL: https://github.com/solarmicrobe/rhel-edge-automation-arch.git
+    targetRevision: e4def9f36060500785a76d21d0691ef294fa5a65
+    prune: false
+    selfHeal: false
+  argocd:
+    retry:
+      limit: 1
+  charts:
+    rfe-automation:
+      values:
+        common:
+          repoURL: https://github.com/solarmicrobe/rhel-edge-automation-arch.git
+          targetRevision: e4def9f36060500785a76d21d0691ef294fa5a65
+          prune: false
+          selfHeal: false
+        charts:
+          # Keep the first smoke confined to the control namespace and empty
+          # application-manager reconciliation. Component tests are later stages.
+          image-builder-vm: {disabled: true}
+          httpd: {disabled: true}
+          rfe-pipelines: {disabled: true}

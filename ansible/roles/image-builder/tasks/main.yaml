@@ -1,96 +1,28 @@
-- name: Query Default IngressController CA
-  community.kubernetes.k8s_info:
-    api_key: "{{ lookup('file', '/var/run/secrets/kubernetes.io/serviceaccount/token') }}"
-    api_version: v1
-    ca_cert: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-    host: https://kubernetes.default.svc
-    kind: Secret
-    name: router-ca
-    namespace: openshift-ingress-operator
-    validate_certs: yes
-  become: no
-  delegate_to: localhost
-  register: ingress_controller_ca
+- name: Validate Trust Input Mode
+  ansible.builtin.assert:
+    that:
+      - image_builder_trust_mode in ['cluster', 'provided']
 
-- name: Set Initial Certificate Payload
-  ansible.builtin.set_fact:
-    ca_certificate_text: |
-      {{
-        (ca_certificate_text | default('')) +
-        (ingress_controller_ca.resources[0].data['tls.crt'] | b64decode)
-      }}
+- name: Load Legacy Cluster Trust Sources
+  ansible.builtin.include_tasks: cluster-trust.yaml
+  when: image_builder_trust_mode == 'cluster'
 
-- name: Ensure Initial Certificate Payload has Trailing Empty Line
-  ansible.builtin.set_fact:
-    ca_certificate_text: "{{ ca_certificate_text + \"\n\" }}"
-  when:
-    - ca_certificate_text[-1:] != "\n"
-
-- name: Query Cluster Proxy Resource
-  community.kubernetes.k8s_info:
-    api_key: "{{ lookup('file', '/var/run/secrets/kubernetes.io/serviceaccount/token') }}"
-    api_version: config.openshift.io/v1
-    ca_cert: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-    host: https://kubernetes.default.svc
-    kind: Proxy
-    name: cluster
-    validate_certs: yes
-  become: no
-  delegate_to: localhost
-  register: cluster_proxy_resource
-
-- name: Add CAs from ConfigMap Defined in Cluster Proxy Resource
+- name: Load Provided Public CA Bundle
+  when: image_builder_trust_mode == 'provided'
+  no_log: true
   block:
-    - name: Query Trusted CA ConfigMap
-      community.kubernetes.k8s_info:
-        api_key: "{{ lookup('file', '/var/run/secrets/kubernetes.io/serviceaccount/token') }}"
-        api_version: v1
-        ca_cert: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-        host: https://kubernetes.default.svc
-        kind: ConfigMap
-        name: "{{ cluster_proxy_resource.resources[0].spec.trustedCA.name }}"
-        namespace: openshift-config
-        validate_certs: yes
-      become: no
-      delegate_to: localhost
-      register: trusted_ca_configmap
-
-    - name: Append Additional Certificates to Payload
+    - name: Require Provided Bundle Path
+      ansible.builtin.assert:
+        that:
+          - image_builder_trust_bundle_path | default('') | length > 0
+    - name: Read Public CA Bundle on Runner
       ansible.builtin.set_fact:
-        ca_certificate_text: |
-          {{
-            ca_certificate_text +
-            trusted_ca_configmap.resources[0].data['ca-bundle.crt']
-          }}
-
-    - name: Ensure Updated Certificate Payload has Trailing Empty Line
-      ansible.builtin.set_fact:
-        ca_certificate_text: "{{ ca_certificate_text + \"\n\" }}"
-      when:
-        - ca_certificate_text[-1:] != "\n"
-  when:
-    - cluster_proxy_resource.resources[0].spec.trustedCA.name is defined
-    - cluster_proxy_resource.resources[0].spec.trustedCA.name != ""
-
-- name: Query IngressControllers
-  community.kubernetes.k8s_info:
-    api_key: "{{ lookup('file', '/var/run/secrets/kubernetes.io/serviceaccount/token') }}"
-    api_version: operator.openshift.io/v1
-    ca_cert: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-    host: https://kubernetes.default.svc
-    kind: IngressController
-    namespace: "{{ ingress_operator_namespace }}"
-    validate_certs: yes
-  become: no
-  delegate_to: localhost
-  register: ingress_controllers
-
-- name: Add Certificates Defined in each IngressController's defaultCertificate
-  ansible.builtin.include_tasks:
-    file: ingress-default-certificate.yaml
-  loop: "{{ ingress_controllers.resources }}"
-  when:
-    - ingress_controllers.resources | count > 0
+        ca_certificate_text: "{{ lookup('file', image_builder_trust_bundle_path) }}"
+    - name: Reject Empty or Private Key Material
+      ansible.builtin.assert:
+        that:
+          - "'-----BEGIN CERTIFICATE-----' in ca_certificate_text"
+          - "'PRIVATE KEY' not in ca_certificate_text"
 
 - name: Build List of Certificates
   ansible.builtin.set_fact:
@@ -141,6 +73,7 @@
     cmd: update-ca-trust
 
 - name: Register Host
+  no_log: true
   community.general.redhat_subscription:
     state: present
     username: "{{ lookup('file', '/var/secrets/redhat-portal-credentials/username') }}"

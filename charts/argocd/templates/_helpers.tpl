@@ -40,6 +40,46 @@
 {{- if eq (include "argocd.gitopsMode" .) "managed" -}}true{{- else -}}false{{- end -}}
 {{- end -}}
 
+{{/* Validate optional managed-instance budgets before the initializer can reach the API. */}}
+{{- define "argocd.validateControlPlaneSettings" -}}
+{{- range $key := list "resources" "nodePlacement" "ha" "applicationSet" -}}
+{{- if not (kindIs "map" (get $.Values.argocd $key)) -}}
+{{- fail (printf "argocd.%s must be an object" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- range $key := list "ha" "applicationSet" -}}
+{{- $settings := get $.Values.argocd $key -}}
+{{- range $field, $value := $settings -}}
+{{- if or (ne $field "enabled") (not (kindIs "bool" $value)) -}}
+{{- fail (printf "argocd.%s only supports a boolean enabled setting" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- range $component, $resources := .Values.argocd.resources -}}
+{{- if not (has $component (list "controller" "applicationSet" "repo" "server" "redis" "dex")) -}}
+{{- fail (printf "unsupported argocd.resources component %s" $component) -}}
+{{- end -}}
+{{- if not (kindIs "map" $resources) -}}{{- fail (printf "argocd.resources.%s must be an object" $component) -}}{{- end -}}
+{{- range $field, $quantities := $resources -}}
+{{- if or (not (has $field (list "requests" "limits"))) (not (kindIs "map" $quantities)) -}}
+{{- fail (printf "argocd.resources.%s only supports requests and limits objects" $component) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- range $key, $value := .Values.argocd.nodePlacement -}}
+{{- if eq $key "nodeSelector" -}}
+{{- if not (kindIs "map" $value) -}}{{- fail "argocd.nodePlacement.nodeSelector must be an object" -}}{{- end -}}
+{{- range $label, $selection := $value -}}
+{{- if not (kindIs "string" $selection) -}}{{- fail "argocd.nodePlacement.nodeSelector values must be strings" -}}{{- end -}}
+{{- end -}}
+{{- else if eq $key "tolerations" -}}
+{{- if not (kindIs "slice" $value) -}}{{- fail "argocd.nodePlacement.tolerations must be an array" -}}{{- end -}}
+{{- else -}}
+{{- fail (printf "unsupported argocd.nodePlacement field %s" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "argocd.resolvedPermissionsMode" -}}
 {{- $permissionsMode := include "argocd.permissionsMode" . -}}
 {{- if ne $permissionsMode "auto" -}}

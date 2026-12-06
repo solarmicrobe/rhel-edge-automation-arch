@@ -9,3 +9,16 @@ argocd:
   defaultPolicy: "role:admin"
   clusterAdmin:
     create: false
+  # Optional managed-instance settings, forwarded by setup/init.sh.
+  # Unspecified components retain operator behavior. Keep the historical repo budget.
+  resources:
+    repo:
+      limits:
+        cpu: "1"
+        memory: 1024Mi
+      requests:
+        cpu: 250m
+        memory: 256Mi
+  nodePlacement: {}
+  ha: {}
+  applicationSet: {}

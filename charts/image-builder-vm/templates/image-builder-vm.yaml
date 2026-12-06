@@ -75,6 +75,7 @@ spec:
             - disk:
                 bus: virtio
               name: cloudinitdisk
+            {{- if $.Values.imageBuilderVM.configuration.enabled }}
             - disk:
                 bus: virtio
               name: redhat-portal-credentials
@@ -87,6 +88,7 @@ spec:
                 bus: virtio
               name: serviceaccount
               serial: seac
+            {{- end }}
           interfaces:
             - masquerade: {}
               model: virtio
@@ -113,6 +115,7 @@ spec:
               name: default
               hostname: image-builder
               user: cloud-user
+              {{- if $.Values.imageBuilderVM.configuration.enabled }}
               bootcmd:
                 - "mkdir -p /home/cloud-user/.ssh && chown -R 1000:1000 /home/cloud-user"
                 - "mkdir -p /var/secrets/{redhat-portal-credentials,image-builder-ssh-key,serviceaccount}"
@@ -121,7 +124,9 @@ spec:
                 - "mount -o overriderockperm,mode=0400,uid=0,gid=0 /dev/disk/by-id/virtio-seac /var/secrets/serviceaccount"
                 - "cp /var/secrets/image-builder-ssh-key/ssh-publickey /home/cloud-user/.ssh/authorized_keys"
                 - "chmod 644 /home/cloud-user/.ssh/authorized_keys"
+              {{- end }}
           name: cloudinitdisk
+        {{- if $.Values.imageBuilderVM.configuration.enabled }}
         - name: redhat-portal-credentials
           secret:
             secretName: redhat-portal-credentials
@@ -131,6 +136,7 @@ spec:
         - name: serviceaccount
           serviceAccount:
             serviceAccountName: rfe-automation
+        {{- end }}
 {{ end }}
 
 {{- end -}}

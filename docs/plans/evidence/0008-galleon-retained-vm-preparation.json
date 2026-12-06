@@ -1,0 +1,84 @@
+{
+  "result": "local_repairs_verified_external_execution_gates_pending",
+  "observedUTC": "2026-12-03T23:27:15.065241+00:00",
+  "cluster": "Galleon / ceb9029d-a6fb-438a-9157-bccfa8f7c224",
+  "controlSmoke": "passed_with_explicit_platform_baseline_acceptance",
+  "controlApplication": {
+    "health": "Healthy",
+    "sync": "Synced",
+    "resourceCount": 0
+  },
+  "virtualization": {
+    "hco": [],
+    "kubevirt": [],
+    "cdi": [],
+    "vm": {
+      "error": "error: the server doesn't have a resource type \"virtualmachines\"\n"
+    },
+    "datasource": {
+      "error": "error: the server doesn't have a resource type \"datasources\"\n"
+    },
+    "profiles": {
+      "error": "error: the server doesn't have a resource type \"storageprofiles\"\n"
+    },
+    "servedVMVersions": []
+  },
+  "workloadNamespace": {
+    "error": "Error from server (NotFound): namespaces \"rfe\" not found\n"
+  },
+  "cephHealth": "HEALTH_WARN",
+  "capacityGi": {
+    "nodeARequestSpace": 10.688,
+    "nodeBRequestSpace": 3.721,
+    "nodeCRequestSpace": 4.628,
+    "guestRequest": 6,
+    "proposedReserve": 4,
+    "nodeARemainingBeforeOverheadHooksImportsPlatform": 0.688
+  },
+  "offlineRender": {
+    "bootOnlyKinds": [
+      "Service",
+      "VirtualMachine"
+    ],
+    "bootOnlyRuntimeRBAC": [],
+    "configuredKinds": [
+      "Service",
+      "Job",
+      "VirtualMachine"
+    ],
+    "configuredRuntimeRBACKinds": [
+      "ServiceAccount",
+      "Role",
+      "RoleBinding"
+    ],
+    "configuredDefaultVMOnlyRules": "get/list namespaced VirtualMachineInstances only"
+  },
+  "newClusterMutations": 0,
+  "nextAuthority": "preparation only; separate platform/VM/guest/access/credential and cleanup approvals required",
+  "initialExecutionBlockers": [
+    "configured platform and usable RHEL8 DataSource absent",
+    "full eligible-node runtime/import/hook budget not established",
+    "all-workflows-off omits referenced runtime ServiceAccount and RBAC",
+    "unconditional PostSync hook performs RHSM registration and S2I entitlement Secret export",
+    "guest CA/proxy/ingress reads lack modern cross-namespace grants",
+    "usable immutable runner and compatible immutable guest-source checkout unresolved"
+  ],
+  "localRepairVerification": {
+    "date": "2026-12-05",
+    "renderContracts": 835,
+    "isolatedInitializerChecks": 76,
+    "VMContracts": 32,
+    "controlOnlyManifestUnchanged": true,
+    "fullPlaybookSyntax": "passed with kubernetes.core 6.3.0, including static role/task imports",
+    "clusterOperations": 0,
+    "KubernetesCollectionMigration": "retained-VM paths only; installed local collection used, no installation"
+  },
+  "remainingExecutionGates": [
+    "configured virtualization and served VM API compatibility",
+    "ready RHEL8 DataSource, CDI/storage and storage health",
+    "complete per-node budget and capacity refresh",
+    "real immutable runner and published repaired runtime commit",
+    "externally supplied public CA/optional credentials",
+    "namespace/AppProject/runtime access and guest execution approvals"
+  ]
+}

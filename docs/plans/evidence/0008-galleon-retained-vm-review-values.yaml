@@ -1,0 +1,45 @@
+# OFFLINE VM-CHART REVIEW ONLY. Not an initializer/deployment profile.
+# Prerequisites, runner image, hook budgets and guest/access approvals are unresolved.
+# Do not apply the rendered output or layer this onto the live control-only overlay.
+---
+deployment:
+  mode: managed-rfe-argocd
+permissions:
+  mode: managed
+namespaceOverride: rfe
+components:
+  imageBuilderVM:
+    mode: managed
+    connection: {}
+  virtualization:
+    mode: byo
+    connection:
+      namespace: openshift-cnv
+      dataSource:
+        name: rhel8
+        namespace: openshift-virtualization-os-images
+workflows:
+  composeImage: {enabled: false}
+  stageImage: {enabled: false}
+  publishOstree: {enabled: false}
+  publishIso: {enabled: false}
+  serveKickstarts: {enabled: false}
+imageBuilderVM:
+  configuration:
+    # First qualification stage: boot only, no guest credentials/token or hook.
+    enabled: false
+  dataVolumeSource: datasource
+  legacyPvcSource:
+    enabled: false
+  replicas: 1
+  cores: 2
+  memory: 6Gi
+  disk: 150Gi
+ansibleRunner:
+  # Explicit unresolved placeholder: no usable runner has been qualified.
+  image: registry.example.com/rfe/ansible-runner:v1
+  imagePullPolicy: IfNotPresent
+gitRepository: https://github.com/solarmicrobe/rhel-edge-automation-arch.git
+# The current hook uses git clone -b; a SHA is not a valid substitute here.
+# Resolve a supported immutable runtime-source strategy before live execution.
+gitBranch: custom

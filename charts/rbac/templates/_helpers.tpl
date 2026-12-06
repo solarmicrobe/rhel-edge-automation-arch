@@ -17,12 +17,18 @@
 {{- $active -}}
 {{- end -}}
 {{- define "rbac.owned" -}}
+{{- if eq (dig "imageBuilderVM" "mode" "disabled" (default dict .Values.components)) "managed" -}}
+{{- if not (kindIs "bool" (dig "configuration" "enabled" true (default dict .Values.imageBuilderVM))) -}}{{- fail "imageBuilderVM.configuration.enabled must be boolean" -}}{{- end -}}
+{{- $config := dig "configuration" dict (default dict .Values.imageBuilderVM) -}}
+{{- if and (hasKey $config "exportEntitlements") (not (kindIs "bool" $config.exportEntitlements)) -}}{{- fail "imageBuilderVM.configuration.exportEntitlements must be boolean" -}}{{- end -}}
+{{- end -}}
 {{- $deployment := dig "mode" "managed-rfe-argocd" (default dict .Values.deployment) -}}
 {{- if not (has $deployment (list "managed-rfe-argocd" "byo-cluster-argocd" "byo-rfe-argocd" "reference-full-stack")) -}}{{- fail "deployment.mode must be a supported deployment mode" -}}{{- end -}}
 {{- $mode := dig "mode" "auto" (default dict .Values.permissions) -}}
 {{- if not (has $mode (list "auto" "managed" "external")) -}}{{- fail "permissions.mode must be auto, managed or external" -}}{{- end -}}
 {{- if eq $mode "auto" -}}{{- $mode = ternary "external" "managed" (has (dig "mode" "managed-rfe-argocd" (default dict .Values.deployment)) (list "byo-cluster-argocd" "byo-rfe-argocd")) -}}{{- end -}}
-{{- and (eq $mode "managed") (eq (include "rbac.anyWorkflow" .) "true") -}}
+{{- $vmConfiguration := and (eq (dig "imageBuilderVM" "mode" "disabled" (default dict .Values.components)) "managed") (dig "configuration" "enabled" true (default dict .Values.imageBuilderVM)) -}}
+{{- and (eq $mode "managed") (or (eq (include "rbac.anyWorkflow" .) "true") $vmConfiguration) -}}
 {{- end -}}
 {{- define "rbac.stageConnection" -}}
 {{- $httpd := dig "httpd" dict (default dict .Values.components) -}}
