@@ -27,6 +27,9 @@ with no further workload deployment authorized.
 The [December 5 local repairs](plans/0008-retained-vm-local-repairs.md) provide boot/configuration,
 runtime RBAC, trust, export and source controls; review/publication and live prerequisite/capacity
 gates remain before VM execution.
+The [December 6 boot-only handoff](plans/0008-galleon-boot-only-handoff.md) now pins the published
+repair. Fresh live assessment is blocked by rejected existing Galleon credentials; authentication,
+platform/capacity and least-privilege workload enrollment must close before any VM approval.
 
 [Galleon Modern Deployment Operational Qualification](plans/0008-galleon-modern-deployment-operational-qualification.md)
 owns the read-only baseline, capacity/readiness matrix, ownership boundaries and gated stages.

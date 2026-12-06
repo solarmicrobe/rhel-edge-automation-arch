@@ -5,6 +5,11 @@ credential provisioning, commit or push ran in this slice. The passed control-on
 unchanged. VM execution remains unauthorized and depends on the
 [qualification gates](0008-galleon-retained-vm-qualification.md).
 
+December 6 checkpoint: the repair is now published at `feb15d9d1d8ed70b3bc7e4b3af2159f71e6ef0f2`,
+with live origin/custom equality verified. The [boot-only handoff](0008-galleon-boot-only-handoff.md)
+records a pinned initializer candidate and a new authentication blocker. The no-commit/push
+statement above describes the earlier local-only repair slice; no cluster mutation accompanied publication.
+
 ## Supported values and behavior
 
 `imageBuilderVM.configuration` is consumed by the VM chart and forwarded by the existing

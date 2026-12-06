@@ -1,0 +1,59 @@
+# REVIEW CANDIDATE ONLY. No VM deployment is authorized.
+# Layer AFTER setup/values-galleon-control-only.yaml through setup/init.sh --render.
+# Requires restored Galleon access, configured Virtualization/DataSource, capacity,
+# pre-existing rfe namespace and reviewed least-privilege namespace enrollment.
+---
+namespaceOverride: rfe
+components:
+  virtualization:
+    mode: byo
+    connection:
+      namespace: openshift-cnv
+      dataSource:
+        name: rhel8
+        namespace: openshift-virtualization-os-images
+  imageBuilderVM:
+    mode: managed
+imageBuilderVM:
+  configuration:
+    enabled: false
+  replicas: 1
+  cores: 2
+  memory: 6Gi
+  disk: 150Gi
+argocd:
+  appProject:
+    namespaceResourceWhitelist:
+    - {group: argoproj.io, kind: Application}
+    - {group: kubevirt.io, kind: VirtualMachine}
+    - {group: '', kind: Service}
+  access:
+    namespaceGrants:
+      create: true
+      rules:
+      - apiGroups: [kubevirt.io]
+        resources: [virtualmachines]
+        verbs: [get, list, watch, create, update, patch, delete]
+      - apiGroups: [kubevirt.io]
+        resources: [virtualmachineinstances]
+        verbs: [get, list, watch]
+      - apiGroups: [cdi.kubevirt.io]
+        resources: [datavolumes]
+        verbs: [get, list, watch]
+      - apiGroups: ['']
+        resources: [services]
+        verbs: [get, list, watch, create, update, patch, delete]
+      - apiGroups: ['']
+        resources: [pods, persistentvolumeclaims]
+        verbs: [get, list, watch]
+application-manager:
+  common:
+    targetRevision: feb15d9d1d8ed70b3bc7e4b3af2159f71e6ef0f2
+  charts:
+    rfe-automation:
+      values:
+        common:
+          targetRevision: feb15d9d1d8ed70b3bc7e4b3af2159f71e6ef0f2
+        charts:
+          image-builder-vm:
+            disabled: false

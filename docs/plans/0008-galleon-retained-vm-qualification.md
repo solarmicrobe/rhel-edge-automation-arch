@@ -6,6 +6,11 @@ baseline. This next slice retains one RHEL 8 DataSource-backed Image Builder VM,
 capacity, runtime-access and guest-side-effect gates remain open. No new cluster object was
 created or changed during this preparation.
 
+Latest continuation: the [December 6 boot-only handoff](0008-galleon-boot-only-handoff.md) pins
+the published repair and renders the complete initializer/descendant inventory. Fresh cluster
+assessment is blocked by rejected existing credentials; no platform/capacity/access pass or
+workload apply is claimed. Read the handoff before using the review-only values below.
+
 December 5 update: the [local repair receipt](0008-retained-vm-local-repairs.md) supersedes the
 initial hook/RBAC/trust/source implementation gaps described below. Boot-only and configured
 review profiles are now separate, with narrow runtime grants and explicit trust/export/source
